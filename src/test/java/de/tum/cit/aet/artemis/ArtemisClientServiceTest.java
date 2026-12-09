@@ -119,6 +119,18 @@ class ArtemisClientServiceTest {
     }
 
     @Test
+    void fetchParticipations_teamWithoutStudentsHasEmptyStudentList() {
+        // Artemis omits empty lists (@JsonInclude NON_EMPTY), so a team without members has no "students" field
+        responses.put("/api/exercise/exercises/7/teams", "[{\"id\":11,\"name\":\"Empty Team\",\"shortName\":\"e\"}]");
+        responses.put(pageUri(0), "[" + participationEntry(1, 11L) + "]");
+
+        List<ParticipationDTO> participations = service.fetchParticipations(serverUrl, "jwt", 7L);
+
+        assertThat(participations).singleElement()
+                .satisfies(participation -> assertThat(participation.team().students()).isNotNull().isEmpty());
+    }
+
+    @Test
     void isUserInstructor_usesCourseInstructorsEndpoint() {
         responses.put("/api/course/courses/478/instructors", "[{\"id\":5,\"login\":\"ge64zoh\",\"name\":\"Instructor\"}]");
 
