@@ -28,6 +28,7 @@ import {
   serializeDataIfNeeded,
   toPathString,
   createRequestFunction,
+  replaceWithSerializableTypeIfNeeded,
 } from '../common';
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
@@ -52,7 +53,7 @@ export const ExportResourceApiAxiosParamCreator = function (configuration?: Conf
     ): Promise<RequestArgs> => {
       // verify required parameter 'exerciseId' is not null or undefined
       assertParamExists('exportData', 'exerciseId', exerciseId);
-      const localVarPath = `/api/export/{exerciseId}`.replace(`{${'exerciseId'}}`, encodeURIComponent(String(exerciseId)));
+      const localVarPath = `/api/export/{exerciseId}`.replace('{exerciseId}', encodeURIComponent(String(exerciseId)));
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
       const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
       let baseOptions;
@@ -71,6 +72,8 @@ export const ExportResourceApiAxiosParamCreator = function (configuration?: Conf
       if (include) {
         localVarQueryParameter['include'] = include;
       }
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};

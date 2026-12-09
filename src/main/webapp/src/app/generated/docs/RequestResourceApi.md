@@ -1,6 +1,6 @@
 # RequestResourceApi
 
-All URIs are relative to _http://localhost:8080_
+All URIs are relative to *http://localhost:8080*
 
 | Method                                        | HTTP request                                                        | Description |
 | --------------------------------------------- | ------------------------------------------------------------------- | ----------- |

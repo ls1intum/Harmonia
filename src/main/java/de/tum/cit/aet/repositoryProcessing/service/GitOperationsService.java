@@ -36,11 +36,14 @@ public class GitOperationsService {
 
     private final ArtemisClientService artemisClientService;
     private final HarmoniaProperties harmoniaProperties;
+    private final GitRateLimiter gitRateLimiter;
 
     public GitOperationsService(ArtemisClientService artemisClientService,
-                                 HarmoniaProperties harmoniaProperties) {
+                                 HarmoniaProperties harmoniaProperties,
+                                 GitRateLimiter gitRateLimiter) {
         this.artemisClientService = artemisClientService;
         this.harmoniaProperties = harmoniaProperties;
+        this.gitRateLimiter = gitRateLimiter;
     }
 
     /**
@@ -158,6 +161,7 @@ public class GitOperationsService {
 
     private void cloneRepository(String repositoryUri, Path localPath,
                                   UsernamePasswordCredentialsProvider credentials) {
+        awaitGitRateLimit();
         try (Git ignored = Git.cloneRepository()
                 .setURI(repositoryUri)
                 .setDirectory(localPath.toFile())
@@ -170,6 +174,7 @@ public class GitOperationsService {
     }
 
     private void pullRepository(Path localPath, UsernamePasswordCredentialsProvider credentials) {
+        awaitGitRateLimit();
         try {
             Repository repository = new FileRepositoryBuilder()
                     .setGitDir(new File(localPath.toFile(), ".git"))
@@ -204,13 +209,23 @@ public class GitOperationsService {
         if (message == null) {
             return false;
         }
-        return message.contains("503")
+        return message.contains("429")
+                || message.contains("503")
                 || message.contains("502")
                 || message.contains("504")
                 || message.contains("Connection reset")
                 || message.contains("Connection refused")
                 || message.contains("Read timed out")
                 || message.contains("Temporary failure");
+    }
+
+    private void awaitGitRateLimit() {
+        try {
+            gitRateLimiter.acquire();
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new GitOperationException("Git operation interrupted", ie);
+        }
     }
 
     private void sleepOrThrow(long delayMs) {

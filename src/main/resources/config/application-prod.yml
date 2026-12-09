@@ -1,17 +1,13 @@
 spring:
   ai:
     model:
-      chat: azure-openai
+      chat: openai
+    # Azure OpenAI / Microsoft Foundry via the OpenAI starter (Spring AI 2.x removed the dedicated Azure starter)
     openai:
-      enabled: false
-      api-key: "disabled"
-      base-url: "http://disabled"
-    azure:
-      openai:
-        enabled: true
-        api-key: ${SPRING_AI_AZURE_API_KEY}
-        endpoint: ${SPRING_AI_AZURE_ENDPOINT}
-        chat:
-          options:
-            deployment-name: gpt-5-mini
-            temperature: 1.0
+      api-key: ${SPRING_AI_AZURE_API_KEY}
+      base-url: ${SPRING_AI_AZURE_ENDPOINT}
+      microsoft-foundry: true
+      chat:
+        model: gpt-5-mini
+        microsoft-deployment-name: gpt-5-mini
+        temperature: 1.0

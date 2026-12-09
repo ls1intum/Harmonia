@@ -28,6 +28,7 @@ import {
   serializeDataIfNeeded,
   toPathString,
   createRequestFunction,
+  replaceWithSerializableTypeIfNeeded,
 } from '../common';
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
@@ -65,6 +66,8 @@ export const PairProgrammingResourceApiAxiosParamCreator = function (configurati
         localVarQueryParameter['exerciseId'] = exerciseId;
       }
 
+      localVarHeaderParameter['Accept'] = 'application/json';
+
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
       localVarRequestOptions.headers = { ...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers };
@@ -99,6 +102,8 @@ export const PairProgrammingResourceApiAxiosParamCreator = function (configurati
         localVarQueryParameter['exerciseId'] = exerciseId;
       }
 
+      localVarHeaderParameter['Accept'] = 'application/json';
+
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
       localVarRequestOptions.headers = { ...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers };
@@ -132,6 +137,8 @@ export const PairProgrammingResourceApiAxiosParamCreator = function (configurati
       if (exerciseId !== undefined) {
         localVarQueryParameter['exerciseId'] = exerciseId;
       }
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -212,8 +219,8 @@ export const PairProgrammingResourceApiAxiosParamCreator = function (configurati
       if (file !== undefined) {
         localVarFormParams.append('file', file as any);
       }
-
       localVarHeaderParameter['Content-Type'] = 'multipart/form-data';
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};

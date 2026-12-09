@@ -10,15 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 
 export type StatusFilterValue =
-  | 'normal'
-  | 'suspicious'
-  | 'failed'
-  | 'git-done'
-  | 'error'
-  | 'has-unmatched'
-  | 'no-unmatched'
-  | 'reviewed'
-  | 'unreviewed';
+  'normal' | 'suspicious' | 'failed' | 'git-done' | 'error' | 'has-unmatched' | 'no-unmatched' | 'reviewed' | 'unreviewed';
 
 interface StatusFilterButtonProps {
   statusFilter: StatusFilterValue[];

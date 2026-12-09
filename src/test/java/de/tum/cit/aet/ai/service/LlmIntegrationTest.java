@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * Prerequisites:
  * - LM Studio running on localhost:1234
  * - application-local.yml configured with spring.ai.openai.base-url:
- * http://localhost:1234
+ * http://localhost:1234/v1
  */
 @SpringBootTest
 @ActiveProfiles("local")

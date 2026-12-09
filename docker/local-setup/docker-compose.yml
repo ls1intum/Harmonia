@@ -2,7 +2,7 @@ name: harmonia
 
 services:
   postgres:
-    image: postgres:18.1
+    image: postgres:18.7
     container_name: harmonia-postgres
     restart: unless-stopped
     environment:
@@ -33,7 +33,7 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: harmonia
       # Override AI base URL to point to host machine
-      SPRING_AI_OPENAI_BASE_URL: http://host.docker.internal:1234
+      SPRING_AI_OPENAI_BASE_URL: http://host.docker.internal:1234/v1
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

@@ -22,8 +22,8 @@ if ! nc -z localhost 5432 2>/dev/null; then
 fi
 echo "✓ Database is available"
 
-LM_STUDIO_BASE_URL=${SPRING_AI_OPENAI_BASE_URL:-http://localhost:1234}
-LM_STUDIO_HEALTH_URL="${LM_STUDIO_BASE_URL%/}/v1/models"
+LM_STUDIO_BASE_URL=${SPRING_AI_OPENAI_BASE_URL:-http://localhost:1234/v1}
+LM_STUDIO_HEALTH_URL="${LM_STUDIO_BASE_URL%/}/models"
 
 echo "Checking LM Studio availability at ${LM_STUDIO_BASE_URL}..."
 if ! curl -sf "${LM_STUDIO_HEALTH_URL}" >/dev/null; then

@@ -106,8 +106,7 @@ public class CommitEffortRaterService {
             ChatResponse chatResponse = chatClient.prompt()
                     .user(promptText)
                     .options(org.springframework.ai.openai.OpenAiChatOptions.builder()
-                            .model(config.getModelName())
-                            .build())
+                            .model(config.getModelName()))
                     .call()
                     .chatResponse();
 

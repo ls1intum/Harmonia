@@ -1,5 +1,6 @@
 package de.tum.cit.aet.core.config;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -9,10 +10,14 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 
 /**
- * CORS configuration allowing cross-origin requests from known Harmonia and local development origins.
+ * CORS configuration allowing cross-origin requests from the origins configured in
+ * {@code harmonia.cors.allowed-origins}.
  */
 @Configuration
+@RequiredArgsConstructor
 public class CorsConfig {
+
+    private final HarmoniaProperties harmoniaProperties;
 
     /**
      * Defines the CORS policy for all endpoints.
@@ -24,14 +29,7 @@ public class CorsConfig {
         CorsConfiguration config = new CorsConfiguration();
 
         config.setAllowCredentials(true);
-        config.setAllowedOrigins(List.of(
-                "https://harmonia.aet.cit.tum.de",
-                "https://harmonia-test.aet.cit.tum.de",
-                "http://localhost:8080",
-                "http://localhost:4200",
-                "http://localhost:5173",
-                "http://localhost:3000"
-        ));
+        config.setAllowedOrigins(harmoniaProperties.getCors().getAllowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setExposedHeaders(List.of("Set-Cookie"));

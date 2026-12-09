@@ -28,6 +28,7 @@ import {
   serializeDataIfNeeded,
   toPathString,
   createRequestFunction,
+  replaceWithSerializableTypeIfNeeded,
 } from '../common';
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
@@ -62,10 +63,7 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       assertParamExists('createMapping', 'exerciseId', exerciseId);
       // verify required parameter 'createEmailMappingRequestDTO' is not null or undefined
       assertParamExists('createMapping', 'createEmailMappingRequestDTO', createEmailMappingRequestDTO);
-      const localVarPath = `/api/exercises/{exerciseId}/email-mappings`.replace(
-        `{${'exerciseId'}}`,
-        encodeURIComponent(String(exerciseId)),
-      );
+      const localVarPath = `/api/exercises/{exerciseId}/email-mappings`.replace('{exerciseId}', encodeURIComponent(String(exerciseId)));
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
       const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
       let baseOptions;
@@ -78,6 +76,7 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       const localVarQueryParameter = {} as any;
 
       localVarHeaderParameter['Content-Type'] = 'application/json';
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -102,8 +101,8 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       // verify required parameter 'mappingId' is not null or undefined
       assertParamExists('deleteMapping', 'mappingId', mappingId);
       const localVarPath = `/api/exercises/{exerciseId}/email-mappings/{mappingId}`
-        .replace(`{${'exerciseId'}}`, encodeURIComponent(String(exerciseId)))
-        .replace(`{${'mappingId'}}`, encodeURIComponent(String(mappingId)));
+        .replace('{exerciseId}', encodeURIComponent(String(exerciseId)))
+        .replace('{mappingId}', encodeURIComponent(String(mappingId)));
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
       const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
       let baseOptions;
@@ -114,6 +113,8 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options };
       const localVarHeaderParameter = {} as any;
       const localVarQueryParameter = {} as any;
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -134,7 +135,7 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       // verify required parameter 'exerciseId' is not null or undefined
       assertParamExists('deleteTemplateAuthors', 'exerciseId', exerciseId);
       const localVarPath = `/api/exercises/{exerciseId}/email-mappings/template-author`.replace(
-        `{${'exerciseId'}}`,
+        '{exerciseId}',
         encodeURIComponent(String(exerciseId)),
       );
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
@@ -147,6 +148,8 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options };
       const localVarHeaderParameter = {} as any;
       const localVarQueryParameter = {} as any;
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -174,7 +177,7 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       // verify required parameter 'dismissEmailRequestDTO' is not null or undefined
       assertParamExists('dismissEmail', 'dismissEmailRequestDTO', dismissEmailRequestDTO);
       const localVarPath = `/api/exercises/{exerciseId}/email-mappings/dismiss`.replace(
-        `{${'exerciseId'}}`,
+        '{exerciseId}',
         encodeURIComponent(String(exerciseId)),
       );
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
@@ -189,6 +192,7 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       const localVarQueryParameter = {} as any;
 
       localVarHeaderParameter['Content-Type'] = 'application/json';
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -209,10 +213,7 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
     getAllMappings: async (exerciseId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
       // verify required parameter 'exerciseId' is not null or undefined
       assertParamExists('getAllMappings', 'exerciseId', exerciseId);
-      const localVarPath = `/api/exercises/{exerciseId}/email-mappings`.replace(
-        `{${'exerciseId'}}`,
-        encodeURIComponent(String(exerciseId)),
-      );
+      const localVarPath = `/api/exercises/{exerciseId}/email-mappings`.replace('{exerciseId}', encodeURIComponent(String(exerciseId)));
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
       const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
       let baseOptions;
@@ -223,6 +224,8 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options };
       const localVarHeaderParameter = {} as any;
       const localVarQueryParameter = {} as any;
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -243,7 +246,7 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       // verify required parameter 'exerciseId' is not null or undefined
       assertParamExists('getTemplateAuthors', 'exerciseId', exerciseId);
       const localVarPath = `/api/exercises/{exerciseId}/email-mappings/template-author`.replace(
-        `{${'exerciseId'}}`,
+        '{exerciseId}',
         encodeURIComponent(String(exerciseId)),
       );
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
@@ -256,6 +259,8 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options };
       const localVarHeaderParameter = {} as any;
       const localVarQueryParameter = {} as any;
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -283,7 +288,7 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       // verify required parameter 'templateAuthorDTO' is not null or undefined
       assertParamExists('setTemplateAuthors', 'templateAuthorDTO', templateAuthorDTO);
       const localVarPath = `/api/exercises/{exerciseId}/email-mappings/template-author`.replace(
-        `{${'exerciseId'}}`,
+        '{exerciseId}',
         encodeURIComponent(String(exerciseId)),
       );
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
@@ -298,6 +303,7 @@ export const EmailMappingResourceApiAxiosParamCreator = function (configuration?
       const localVarQueryParameter = {} as any;
 
       localVarHeaderParameter['Content-Type'] = 'application/json';
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};

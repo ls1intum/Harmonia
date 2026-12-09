@@ -28,6 +28,7 @@ import {
   serializeDataIfNeeded,
   toPathString,
   createRequestFunction,
+  replaceWithSerializableTypeIfNeeded,
 } from '../common';
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
@@ -49,7 +50,7 @@ export const AnalysisResourceApiAxiosParamCreator = function (configuration?: Co
     cancelAnalysis: async (exerciseId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
       // verify required parameter 'exerciseId' is not null or undefined
       assertParamExists('cancelAnalysis', 'exerciseId', exerciseId);
-      const localVarPath = `/api/analysis/{exerciseId}/cancel`.replace(`{${'exerciseId'}}`, encodeURIComponent(String(exerciseId)));
+      const localVarPath = `/api/analysis/{exerciseId}/cancel`.replace('{exerciseId}', encodeURIComponent(String(exerciseId)));
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
       const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
       let baseOptions;
@@ -60,6 +61,8 @@ export const AnalysisResourceApiAxiosParamCreator = function (configuration?: Co
       const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options };
       const localVarHeaderParameter = {} as any;
       const localVarQueryParameter = {} as any;
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -86,7 +89,7 @@ export const AnalysisResourceApiAxiosParamCreator = function (configuration?: Co
     ): Promise<RequestArgs> => {
       // verify required parameter 'exerciseId' is not null or undefined
       assertParamExists('clearData', 'exerciseId', exerciseId);
-      const localVarPath = `/api/analysis/{exerciseId}/clear`.replace(`{${'exerciseId'}}`, encodeURIComponent(String(exerciseId)));
+      const localVarPath = `/api/analysis/{exerciseId}/clear`.replace('{exerciseId}', encodeURIComponent(String(exerciseId)));
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
       const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
       let baseOptions;
@@ -105,6 +108,8 @@ export const AnalysisResourceApiAxiosParamCreator = function (configuration?: Co
       if (clearMappings !== undefined) {
         localVarQueryParameter['clearMappings'] = clearMappings;
       }
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -128,8 +133,8 @@ export const AnalysisResourceApiAxiosParamCreator = function (configuration?: Co
       // verify required parameter 'teamId' is not null or undefined
       assertParamExists('computeAiForTeam', 'teamId', teamId);
       const localVarPath = `/api/analysis/{exerciseId}/teams/{teamId}/compute-ai`
-        .replace(`{${'exerciseId'}}`, encodeURIComponent(String(exerciseId)))
-        .replace(`{${'teamId'}}`, encodeURIComponent(String(teamId)));
+        .replace('{exerciseId}', encodeURIComponent(String(exerciseId)))
+        .replace('{teamId}', encodeURIComponent(String(teamId)));
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
       const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
       let baseOptions;
@@ -140,6 +145,8 @@ export const AnalysisResourceApiAxiosParamCreator = function (configuration?: Co
       const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options };
       const localVarHeaderParameter = {} as any;
       const localVarQueryParameter = {} as any;
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -159,7 +166,7 @@ export const AnalysisResourceApiAxiosParamCreator = function (configuration?: Co
     getStatus: async (exerciseId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
       // verify required parameter 'exerciseId' is not null or undefined
       assertParamExists('getStatus', 'exerciseId', exerciseId);
-      const localVarPath = `/api/analysis/{exerciseId}/status`.replace(`{${'exerciseId'}}`, encodeURIComponent(String(exerciseId)));
+      const localVarPath = `/api/analysis/{exerciseId}/status`.replace('{exerciseId}', encodeURIComponent(String(exerciseId)));
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
       const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
       let baseOptions;
@@ -170,6 +177,8 @@ export const AnalysisResourceApiAxiosParamCreator = function (configuration?: Co
       const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options };
       const localVarHeaderParameter = {} as any;
       const localVarQueryParameter = {} as any;
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};

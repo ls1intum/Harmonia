@@ -1,12 +1,12 @@
 plugins {
     id 'checkstyle'
     id 'java'
-    id 'com.diffplug.spotless' version '8.3.0'
-    id 'com.github.ben-manes.versions' version '0.53.0'
-    id 'org.springframework.boot' version '4.0.3'
+    id 'com.diffplug.spotless' version '8.12.0'
+    id 'io.github.ben-manes.versions' version '0.67.0'
+    id 'org.springframework.boot' version '4.2.0'
     id 'io.spring.dependency-management' version '1.1.7'
     id "org.springdoc.openapi-gradle-plugin" version "1.9.0"
-    id "org.openapi.generator" version "7.17.0"
+    id "org.openapi.generator" version "7.28.0"
     id "com.github.node-gradle.node" version "7.1.0"
 }
 
@@ -27,12 +27,11 @@ configurations {
 }
 
 wrapper {
-    gradleVersion = "9.4.0"
+    gradleVersion = "9.9.3"
 }
 
 repositories {
     mavenCentral()
-    maven { url 'https://repo.spring.io/milestone' }
 }
 
 spotless {
@@ -56,8 +55,8 @@ apply from: "gradle/openapi.gradle"
 
 node {
     download = true
-    version = "22.13.1"
-    npmVersion = "10.9.2"
+    version = "24.24.0"
+    npmVersion = "11.21.3"
     workDir = file("${project.projectDir}/.gradle/nodejs")
     nodeProjectDir = file("${project.projectDir}/src/main/webapp")
 }
@@ -74,31 +73,31 @@ dependencies {
 
 
     // JGit
-    implementation 'org.eclipse.jgit:org.eclipse.jgit:7.5.0.202512021534-r'
+    implementation 'org.eclipse.jgit:org.eclipse.jgit:7.8.1.202611041320-r'
 
     // Excel parsing
     implementation 'org.apache.poi:poi-ooxml:5.5.1'
 
     // Spring AI for LLM interaction
-    implementation platform('org.springframework.ai:spring-ai-bom:2.0.0-M2')
+    implementation platform('org.springframework.ai:spring-ai-bom:2.1.0')
     implementation 'org.springframework.ai:spring-ai-starter-model-openai'
-    implementation 'org.springframework.ai:spring-ai-starter-model-azure-openai'
 
     // use newest version of nimbus-jose-jwt to avoid security issues through outdated dependencies
-    implementation "com.nimbusds:nimbus-jose-jwt:10.8"
+    implementation "com.nimbusds:nimbus-jose-jwt:10.11"
+
+    // Jackson 2 java.time support (used by JsonExporter)
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
 
     // Main database to persist entities
-    implementation 'org.postgresql:postgresql:42.7.10'
+    implementation 'org.postgresql:postgresql:42.7.15'
 
-    // Apache POI for Excel export
-    implementation 'org.apache.poi:poi-ooxml:5.5.1'
 
     // Lombok for boilerplate code reduction
     compileOnly 'org.projectlombok:lombok'
 
     //Openapi dependencies
     implementation "org.openapitools:jackson-databind-nullable:${jacksonDatabindNullableVersion}"
-    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.1"
+    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1"
     implementation("org.yaml:snakeyaml") {
         version {
             strictly "${snakeyaml_version}"

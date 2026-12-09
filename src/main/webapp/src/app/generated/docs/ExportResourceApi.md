@@ -1,6 +1,6 @@
 # ExportResourceApi
 
-All URIs are relative to _http://localhost:8080_
+All URIs are relative to *http://localhost:8080*
 
 | Method                        | HTTP request                     | Description |
 | ----------------------------- | -------------------------------- | ----------- |
@@ -27,11 +27,11 @@ const { status, data } = await apiInstance.exportData(exerciseId, format, includ
 
 ### Parameters
 
-| Name           | Type                    | Description                                                         | Notes                            |
-| -------------- | ----------------------- | ------------------------------------------------------------------- | -------------------------------- | ------------------------------ |
-| **exerciseId** | [**number**]            |                                                                     | defaults to undefined            |
-| **format**     | [\*\*&#39;EXCEL&#39;    | &#39;JSON&#39;**]**Array<&#39;EXCEL&#39; &#124; &#39;JSON&#39;>\*\* |                                  | (optional) defaults to 'EXCEL' |
-| **include**    | **Array&lt;string&gt;** |                                                                     | (optional) defaults to undefined |
+| Name           | Type                    | Description                                                       | Notes                            |
+| -------------- | ----------------------- | ----------------------------------------------------------------- | -------------------------------- |
+| **exerciseId** | [**number**]            |                                                                   | defaults to undefined            |
+| **format**     | [**&#39;EXCEL&#39;      | &#39;JSON&#39;**]**Array<&#39;EXCEL&#39; &#124; &#39;JSON&#39;>** |                                  | (optional) defaults to 'EXCEL' |
+| **include**    | **Array&lt;string&gt;** |                                                                   | (optional) defaults to undefined |
 
 ### Return type
 

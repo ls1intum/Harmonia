@@ -22,4 +22,5 @@ public class ArtemisConfig {
     private Long exerciseId;
     private String gitRepoPath;
     private Integer numThreads;
+    private Integer gitRequestsPerMinute;
 }

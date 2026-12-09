@@ -28,6 +28,7 @@ import {
   serializeDataIfNeeded,
   toPathString,
   createRequestFunction,
+  replaceWithSerializableTypeIfNeeded,
 } from '../common';
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
@@ -47,7 +48,7 @@ export const CqiWeightResourceApiAxiosParamCreator = function (configuration?: C
     getWeights: async (exerciseId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
       // verify required parameter 'exerciseId' is not null or undefined
       assertParamExists('getWeights', 'exerciseId', exerciseId);
-      const localVarPath = `/api/exercises/{exerciseId}/cqi-weights`.replace(`{${'exerciseId'}}`, encodeURIComponent(String(exerciseId)));
+      const localVarPath = `/api/exercises/{exerciseId}/cqi-weights`.replace('{exerciseId}', encodeURIComponent(String(exerciseId)));
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
       const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
       let baseOptions;
@@ -58,6 +59,8 @@ export const CqiWeightResourceApiAxiosParamCreator = function (configuration?: C
       const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options };
       const localVarHeaderParameter = {} as any;
       const localVarQueryParameter = {} as any;
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -77,7 +80,7 @@ export const CqiWeightResourceApiAxiosParamCreator = function (configuration?: C
     resetWeights: async (exerciseId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
       // verify required parameter 'exerciseId' is not null or undefined
       assertParamExists('resetWeights', 'exerciseId', exerciseId);
-      const localVarPath = `/api/exercises/{exerciseId}/cqi-weights`.replace(`{${'exerciseId'}}`, encodeURIComponent(String(exerciseId)));
+      const localVarPath = `/api/exercises/{exerciseId}/cqi-weights`.replace('{exerciseId}', encodeURIComponent(String(exerciseId)));
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
       const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
       let baseOptions;
@@ -88,6 +91,8 @@ export const CqiWeightResourceApiAxiosParamCreator = function (configuration?: C
       const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options };
       const localVarHeaderParameter = {} as any;
       const localVarQueryParameter = {} as any;
+
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -110,7 +115,7 @@ export const CqiWeightResourceApiAxiosParamCreator = function (configuration?: C
       assertParamExists('saveWeights', 'exerciseId', exerciseId);
       // verify required parameter 'cqiWeightsDTO' is not null or undefined
       assertParamExists('saveWeights', 'cqiWeightsDTO', cqiWeightsDTO);
-      const localVarPath = `/api/exercises/{exerciseId}/cqi-weights`.replace(`{${'exerciseId'}}`, encodeURIComponent(String(exerciseId)));
+      const localVarPath = `/api/exercises/{exerciseId}/cqi-weights`.replace('{exerciseId}', encodeURIComponent(String(exerciseId)));
       // use dummy base URL string because the URL constructor only accepts absolute URLs.
       const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
       let baseOptions;
@@ -123,6 +128,7 @@ export const CqiWeightResourceApiAxiosParamCreator = function (configuration?: C
       const localVarQueryParameter = {} as any;
 
       localVarHeaderParameter['Content-Type'] = 'application/json';
+      localVarHeaderParameter['Accept'] = 'application/json';
 
       setSearchParams(localVarUrlObj, localVarQueryParameter);
       let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
