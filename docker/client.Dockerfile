@@ -13,7 +13,7 @@ ENV NODE_ENV=production
 
 RUN npm run build
 
-FROM nginx:1.29-alpine AS runner
+FROM nginx:1.30-alpine AS runner
 
 # Install curl for health checks
 RUN apk add --no-cache curl

@@ -32,7 +32,7 @@ public class SpringAIConfiguration {
         }
 
         ChatModel chatModel = chatModels.getFirst();
-        log.info("Using Chat Model: {}", chatModel.getDefaultOptions().getModel());
+        log.info("Using Chat Model: {}", chatModel.getOptions().getModel());
 
         return ChatClient.builder(chatModel).build();
     }

@@ -2,7 +2,7 @@ name: harmonia
 
 services:
   postgres:
-    image: postgres:18.1
+    image: postgres:18.7
     env_file:
       - .env
     restart: unless-stopped
@@ -51,7 +51,7 @@ services:
       - harmonia-network
 
   nginx:
-    image: nginx:1.29-alpine
+    image: nginx:1.30-alpine
     ports:
       - "80:80"
       - '443:443'
