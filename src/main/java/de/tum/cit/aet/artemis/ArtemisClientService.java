@@ -87,6 +87,7 @@ public class ArtemisClientService {
             }
 
             List<ParticipationDTO> participations = new ArrayList<>();
+            int skippedWithoutTeam = 0;
             for (int page = 0; ; page++) {
                 List<ParticipationPageEntryDTO> entries = client.get()
                         .uri("/api/exercise/exercises/{exerciseId}/participations/page"
@@ -98,7 +99,17 @@ public class ArtemisClientService {
                     break;
                 }
                 for (ParticipationPageEntryDTO entry : entries) {
-                    TeamDTO team = entry.teamId() != null ? teamsById.get(entry.teamId()) : null;
+                    // Individual (e.g. practice) participations have no team and are not analyzed
+                    if (entry.teamId() == null) {
+                        skippedWithoutTeam++;
+                        continue;
+                    }
+                    TeamDTO team = teamsById.get(entry.teamId());
+                    if (team == null) {
+                        log.warn("Skipping participation {}: team {} ('{}') not returned by Artemis",
+                                entry.participationId(), entry.teamId(), entry.participantName());
+                        continue;
+                    }
                     participations.add(new ParticipationDTO(team, entry.participationId(), entry.repositoryUri(),
                             entry.submissionCount()));
                 }
@@ -107,6 +118,9 @@ public class ArtemisClientService {
                 }
             }
 
+            if (skippedWithoutTeam > 0) {
+                log.info("Skipped {} participations without a team for exercise {}", skippedWithoutTeam, exerciseId);
+            }
             return participations;
         } catch (Exception e) {
             throw new ArtemisConnectionException("Failed to fetch participations from Artemis", e);
@@ -409,10 +423,12 @@ public class ArtemisClientService {
      *
      * @param participationId the participation ID
      * @param teamId          the ID of the participating team, if any
+     * @param participantName the team or student name
      * @param repositoryUri   the repository URL of the participation
      * @param submissionCount the number of submissions
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record ParticipationPageEntryDTO(Long participationId, Long teamId, String repositoryUri, Integer submissionCount) {
+    record ParticipationPageEntryDTO(Long participationId, Long teamId, String participantName, String repositoryUri,
+                                     Integer submissionCount) {
     }
 }

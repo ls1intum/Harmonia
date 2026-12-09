@@ -64,8 +64,9 @@ class ArtemisClientServiceTest {
         return "/api/exercise/exercises/7/participations/page?page=" + page + "&pageSize=200&sortingOrder=ASCENDING&sortedColumn=id";
     }
 
-    private static String participationEntry(long participationId, long teamId) {
-        return "{\"participationId\":" + participationId + ",\"teamId\":" + teamId
+    private static String participationEntry(long participationId, Long teamId) {
+        String team = teamId != null ? ",\"teamId\":" + teamId : "";
+        return "{\"participationId\":" + participationId + team
                 + ",\"repositoryUri\":\"https://git/repo-" + participationId + ".git\",\"submissionCount\":3,"
                 + "\"participantName\":\"ignored\",\"initializationState\":\"INITIALIZED\"}";
     }
@@ -79,14 +80,17 @@ class ArtemisClientServiceTest {
                 """);
         // First page is full, so the client must request a second one
         String fullPage = IntStream.rangeClosed(1, 200)
-                .mapToObj(i -> participationEntry(i, i == 1 ? 11 : 99))
+                .mapToObj(i -> participationEntry(i, 11L))
                 .collect(Collectors.joining(",", "[", "]"));
         responses.put(pageUri(0), fullPage);
-        responses.put(pageUri(1), "[" + participationEntry(201, 11) + "]");
+        // Individual practice participation (no team) and a participation of an unknown team are skipped
+        responses.put(pageUri(1), "[" + participationEntry(201, 11L) + "," + participationEntry(202, null) + ","
+                + participationEntry(203, 99L) + "]");
 
         List<ParticipationDTO> participations = service.fetchParticipations(serverUrl, "jwt", 7L);
 
         assertThat(participations).hasSize(201);
+        assertThat(participations).allSatisfy(participation -> assertThat(participation.team()).isNotNull());
         ParticipationDTO first = participations.getFirst();
         assertThat(first.id()).isEqualTo(1L);
         assertThat(first.repositoryUri()).isEqualTo("https://git/repo-1.git");
@@ -95,8 +99,6 @@ class ArtemisClientServiceTest {
         assertThat(first.team().students()).singleElement()
                 .satisfies(student -> assertThat(student.email()).isEqualTo("alice@tum.de"));
         assertThat(first.team().owner().login()).isEqualTo("tutor1");
-        // Participations whose team is unknown keep a null team
-        assertThat(participations.get(1).team()).isNull();
         assertThat(participations.getLast().id()).isEqualTo(201L);
         assertThat(requestedUris).doesNotContain(pageUri(2));
     }
