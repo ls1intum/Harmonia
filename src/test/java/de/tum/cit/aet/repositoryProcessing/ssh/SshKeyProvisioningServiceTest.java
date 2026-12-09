@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.security.KeyPair;
 import java.time.Duration;
@@ -28,6 +29,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -173,6 +175,28 @@ class SshKeyProvisioningServiceTest {
         verify(artemis).addSshPublicKey(eq(SERVER_URL), eq(JWT), eq("Harmonia"), any(), any());
         ArtemisSshKey saved = savedKey();
         assertThat(crypto.decrypt(saved.getEncryptedPrivateKey())).isNotBlank();
+    }
+
+    @Test
+    void ensureKey_toleratesConcurrentDeleteOfOldRow() {
+        ArtemisSshKey old = registeredKey(SshKeyPairs.generate(), 7L, ZonedDateTime.now(ZoneOffset.UTC).plusDays(100));
+        artemisKeys.clear();
+        // Another login of the same instructor deleted the row first
+        doThrow(new ObjectOptimisticLockingFailureException(ArtemisSshKey.class, old.getId())).when(repository).delete(old);
+
+        service.ensureKey(SERVER_URL, USER, JWT);
+
+        verify(artemis).addSshPublicKey(eq(SERVER_URL), eq(JWT), eq("Harmonia"), any(), any());
+        assertThat(savedKey().getArtemisKeyId()).isEqualTo(100L);
+    }
+
+    @Test
+    void ensureKey_removesRegisteredKeyWhenStoringFails() {
+        when(repository.saveAndFlush(any())).thenThrow(new IllegalStateException("database down"));
+
+        assertThatThrownBy(() -> service.ensureKey(SERVER_URL, USER, JWT)).isInstanceOf(SshKeyProvisioningException.class);
+
+        verify(artemis).deleteSshPublicKey(SERVER_URL, JWT, 100L);
     }
 
     @Test

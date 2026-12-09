@@ -32,14 +32,14 @@ class GitOperationsServiceSshTest {
     }
 
     @Test
-    void pull_keepsExistingSshOrigin(@TempDir Path dir) throws Exception {
+    void pull_rewritesSshOriginWhenEndpointChanged(@TempDir Path dir) throws Exception {
         try (Git git = Git.init().setDirectory(dir.toFile()).call()) {
-            String existing = "ssh://git@artemis.tum.de:7921/ITP2526/itp2526-teamseven.git";
-            git.remoteAdd().setName("origin").setUri(new URIish(existing)).call();
+            // Artemis moved its SSH port since the repository was cloned
+            git.remoteAdd().setName("origin").setUri(new URIish("ssh://git@artemis.tum.de:7999/ITP2526/itp2526-teamseven.git")).call();
 
             service.ensureSshOrigin(git, SSH_URI);
 
-            assertThat(git.getRepository().getConfig().getString("remote", "origin", "url")).isEqualTo(existing);
+            assertThat(git.getRepository().getConfig().getString("remote", "origin", "url")).isEqualTo(SSH_URI);
         }
     }
 }

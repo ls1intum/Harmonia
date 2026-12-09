@@ -212,8 +212,8 @@ public class GitOperationsService {
     }
 
     /**
-     * Points {@code origin} at the SSH URI if it is not an SSH URI yet. Repositories cloned before Harmonia
-     * switched to SSH still have an HTTPS origin, which would ask for a password.
+     * Points {@code origin} at the SSH URI if it differs. Repositories cloned before Harmonia switched to SSH still
+     * have an HTTPS origin, which would ask for a password, and Artemis may move its SSH host or port.
      *
      * @param git    the opened repository
      * @param sshUri the repository's SSH URI
@@ -221,7 +221,7 @@ public class GitOperationsService {
      */
     void ensureSshOrigin(Git git, String sshUri) throws GitAPIException {
         String current = git.getRepository().getConfig().getString("remote", "origin", "url");
-        if (current != null && current.startsWith("ssh://")) {
+        if (sshUri.equals(current)) {
             return;
         }
         try {

@@ -21,6 +21,7 @@ class ArtemisSshUrisTest {
     void toSshUri_handlesEdgeForms() {
         assertThat(ArtemisSshUris.toSshUri(HTTPS_URI, "ssh://git@artemis.tum.de:7921")).isEqualTo(SSH_URI);
         assertThat(ArtemisSshUris.toSshUri(SSH_URI, "ssh://git@artemis.tum.de:7921/")).isEqualTo(SSH_URI);
+        assertThat(ArtemisSshUris.toSshUri(HTTPS_URI + "/", "ssh://git@artemis.tum.de:7921/")).isEqualTo(SSH_URI);
         // A username in the HTTPS URI does not end up in the SSH URI
         assertThat(ArtemisSshUris.toSshUri(
                 "https://ge64zoh@artemis.tum.de/git/ITP2526ITP2526PROJECTWORK/itp2526itp2526projectwork-teamseven.git",

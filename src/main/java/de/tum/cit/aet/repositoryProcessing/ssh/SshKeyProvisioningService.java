@@ -9,6 +9,7 @@ import de.tum.cit.aet.repositoryProcessing.repository.ArtemisSshKeyRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -109,7 +110,12 @@ public class SshKeyProvisioningService {
     }
 
     private void replace(String serverUrl, String host, String username, String jwtToken, ArtemisSshKey old) {
-        sshKeyRepository.delete(old);
+        try {
+            sshKeyRepository.delete(old);
+        } catch (OptimisticLockingFailureException e) {
+            // A concurrent login of the same instructor already deleted the row
+            log.debug("Stored SSH key for {}@{} was already deleted", username, host);
+        }
         createAndRegister(serverUrl, host, username, jwtToken);
     }
 
@@ -127,6 +133,17 @@ public class SshKeyProvisioningService {
                 .findFirst()
                 .orElseThrow(() -> new SshKeyProvisioningException("Artemis did not list the newly registered SSH key"));
 
+        try {
+            store(keyPair, publicKey, artemisKeyId, now, expiresAt, serverUrl, host, username, jwtToken);
+        } catch (RuntimeException e) {
+            // Do not leave a key in the instructor's Artemis account that Harmonia has no record of
+            deleteQuietly(serverUrl, jwtToken, artemisKeyId);
+            throw e;
+        }
+    }
+
+    private void store(KeyPair keyPair, String publicKey, Long artemisKeyId, ZonedDateTime now, ZonedDateTime expiresAt,
+                       String serverUrl, String host, String username, String jwtToken) {
         ArtemisSshKey key = new ArtemisSshKey();
         key.setArtemisHost(host);
         key.setUsername(username);
@@ -144,7 +161,15 @@ public class SshKeyProvisioningService {
                 throw e;
             }
             log.info("Concurrent login stored an SSH key for {}@{} first; reusing it", username, host);
+            deleteQuietly(serverUrl, jwtToken, artemisKeyId);
+        }
+    }
+
+    private void deleteQuietly(String serverUrl, String jwtToken, long artemisKeyId) {
+        try {
             artemisClientService.deleteSshPublicKey(serverUrl, jwtToken, artemisKeyId);
+        } catch (RuntimeException e) {
+            log.warn("Could not remove the unused SSH key {} from Artemis", artemisKeyId);
         }
     }
 

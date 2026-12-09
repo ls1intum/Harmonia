@@ -134,6 +134,8 @@ Harmonia clones the student repositories over SSH. Artemis stops accepting accou
   `/api/localvc/public/ssh-fingerprints`. Harmonia refuses to connect to a server whose key does not match.
 - **Rate limit:** every SSH connection counts against Artemis' Git rate limit, so Git operations are throttled to
   `artemis.git-requests-per-minute`.
+- **Network:** the Harmonia server needs outbound TCP access to the Artemis SSH port named in Artemis'
+  `sshCloneURLTemplate` (port `7921` on `artemis.tum.de`), not just HTTPS.
 - If the key cannot be registered, the login fails with *SSH key setup failed*.
 
 ---

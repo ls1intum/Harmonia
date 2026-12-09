@@ -42,6 +42,9 @@ public final class ArtemisSshUris {
         while (repositoryPath.startsWith("/")) {
             repositoryPath = repositoryPath.substring(1);
         }
+        while (repositoryPath.endsWith("/")) {
+            repositoryPath = repositoryPath.substring(0, repositoryPath.length() - 1);
+        }
         if (repositoryPath.isBlank()) {
             throw new IllegalArgumentException("Repository URI names no repository after /git/: " + repositoryUri);
         }
