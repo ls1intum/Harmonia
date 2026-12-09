@@ -88,3 +88,5 @@ artemis:
   password: 
   jwtToken: 
   numThreads: 8
+  # Artemis rejects more than 30 Git authentications (clone/pull) per minute per client with 429
+  gitRequestsPerMinute: 25
