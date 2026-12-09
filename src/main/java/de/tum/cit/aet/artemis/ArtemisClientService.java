@@ -3,8 +3,10 @@ package de.tum.cit.aet.artemis;
 import de.tum.cit.aet.core.config.ArtemisConfig;
 import de.tum.cit.aet.core.exceptions.ArtemisConnectionException;
 import de.tum.cit.aet.repositoryProcessing.dto.ParticipationDTO;
+import de.tum.cit.aet.repositoryProcessing.dto.TeamDTO;
 import de.tum.cit.aet.repositoryProcessing.dto.TutorialGroupSessionDTO;
 import de.tum.cit.aet.repositoryProcessing.dto.VCSLogDTO;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import tools.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
@@ -36,6 +38,8 @@ public class ArtemisClientService {
     private static final String AUTH_PATH = "/api/core/public/authenticate";
     private static final int MAX_AUTH_REDIRECTS = 3;
     private static final Set<String> VALID_VCS_ACTIONS = Set.of("WRITE", "PUSH");
+    // Maximum page size accepted by Artemis' paginated participation endpoint
+    private static final int PARTICIPATION_PAGE_SIZE = 200;
 
     @SuppressWarnings("unused")
     private final ArtemisConfig artemisConfig;
@@ -60,6 +64,8 @@ public class ArtemisClientService {
 
     /**
      * Fetches all participations for a given exercise from Artemis.
+     * Artemis no longer offers an unpaginated participations endpoint, so the participations are
+     * read page by page and joined with the exercise's teams (which carry the student details).
      *
      * @param serverUrl  the Artemis server URL
      * @param jwtToken   the JWT token for authentication
@@ -68,13 +74,38 @@ public class ArtemisClientService {
      * @throws ArtemisConnectionException if the request fails
      */
     public List<ParticipationDTO> fetchParticipations(String serverUrl, String jwtToken, Long exerciseId) {
-        String uri = String.format("/api/exercise/exercises/%d/participations?withLatestResults=false", exerciseId);
-
         try {
-            List<ParticipationDTO> participations = buildClient(serverUrl, jwtToken).get()
-                    .uri(uri)
+            RestClient client = buildClient(serverUrl, jwtToken);
+
+            List<TeamDTO> teams = client.get()
+                    .uri("/api/exercise/exercises/{exerciseId}/teams", exerciseId)
                     .retrieve()
-                    .body(new ParameterizedTypeReference<>() {});
+                    .body(new ParameterizedTypeReference<List<TeamDTO>>() {});
+            Map<Long, TeamDTO> teamsById = new HashMap<>();
+            if (teams != null) {
+                teams.forEach(team -> teamsById.put(team.id(), team));
+            }
+
+            List<ParticipationDTO> participations = new ArrayList<>();
+            for (int page = 0; ; page++) {
+                List<ParticipationPageEntryDTO> entries = client.get()
+                        .uri("/api/exercise/exercises/{exerciseId}/participations/page"
+                                        + "?page={page}&pageSize={pageSize}&sortingOrder=ASCENDING&sortedColumn=id",
+                                exerciseId, page, PARTICIPATION_PAGE_SIZE)
+                        .retrieve()
+                        .body(new ParameterizedTypeReference<List<ParticipationPageEntryDTO>>() {});
+                if (entries == null || entries.isEmpty()) {
+                    break;
+                }
+                for (ParticipationPageEntryDTO entry : entries) {
+                    TeamDTO team = entry.teamId() != null ? teamsById.get(entry.teamId()) : null;
+                    participations.add(new ParticipationDTO(team, entry.participationId(), entry.repositoryUri(),
+                            entry.submissionCount()));
+                }
+                if (entries.size() < PARTICIPATION_PAGE_SIZE) {
+                    break;
+                }
+            }
 
             return participations;
         } catch (Exception e) {
@@ -124,7 +155,7 @@ public class ArtemisClientService {
      * @return {@code true} if the user is an instructor, {@code false} otherwise
      */
     public boolean isUserInstructor(String serverUrl, String jwtToken, Long courseId, String username) {
-        String uri = String.format("/api/core/courses/%d/instructors", courseId);
+        String uri = String.format("/api/course/courses/%d/instructors", courseId);
 
         try {
             ResponseEntity<String> response = buildClient(serverUrl, jwtToken).get()
@@ -371,5 +402,17 @@ public class ArtemisClientService {
         } catch (DateTimeParseException e) {
             return null;
         }
+    }
+
+    /**
+     * Subset of an entry returned by Artemis' paginated participation endpoint.
+     *
+     * @param participationId the participation ID
+     * @param teamId          the ID of the participating team, if any
+     * @param repositoryUri   the repository URL of the participation
+     * @param submissionCount the number of submissions
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ParticipationPageEntryDTO(Long participationId, Long teamId, String repositoryUri, Integer submissionCount) {
     }
 }
