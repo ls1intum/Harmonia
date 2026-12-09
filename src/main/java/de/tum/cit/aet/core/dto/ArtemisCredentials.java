@@ -24,12 +24,13 @@ public record ArtemisCredentials(
     }
 
     /**
-     * Checks if username/password credentials are available for Git operations.
+     * Checks if the data needed for Git operations is available. Git runs over SSH with the instructor's
+     * Harmonia key, which is looked up by server URL and username, so no password is needed.
      *
-     * @return true if both username and password are present
+     * @return true if both serverUrl and username are present
      */
     public boolean hasGitCredentials() {
-        return username != null && !username.isBlank()
-                && password != null && !password.isBlank();
+        return serverUrl != null && !serverUrl.isBlank()
+                && username != null && !username.isBlank();
     }
 }

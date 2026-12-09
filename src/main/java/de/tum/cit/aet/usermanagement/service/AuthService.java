@@ -1,7 +1,9 @@
 package de.tum.cit.aet.usermanagement.service;
 
+import de.tum.cit.aet.core.exceptions.SshKeyProvisioningException;
 import de.tum.cit.aet.core.security.CryptoService;
 import de.tum.cit.aet.artemis.ArtemisClientService;
+import de.tum.cit.aet.repositoryProcessing.ssh.SshKeyProvisioningService;
 import de.tum.cit.aet.usermanagement.dto.LoginRequestDTO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -22,10 +24,13 @@ public class AuthService {
 
     private final ArtemisClientService artemisClientService;
     private final CryptoService cryptoService;
+    private final SshKeyProvisioningService sshKeyProvisioningService;
 
-    public AuthService(ArtemisClientService artemisClientService, CryptoService cryptoService) {
+    public AuthService(ArtemisClientService artemisClientService, CryptoService cryptoService,
+                       SshKeyProvisioningService sshKeyProvisioningService) {
         this.artemisClientService = artemisClientService;
         this.cryptoService = cryptoService;
+        this.sshKeyProvisioningService = sshKeyProvisioningService;
     }
 
     /**
@@ -37,6 +42,7 @@ public class AuthService {
      * @return list of {@link ResponseCookie}s representing the authenticated session
      * @throws ResponseStatusException with {@code 403 Forbidden} if the user is not an instructor
      * @throws ResponseStatusException with {@code 400 Bad Request} if the courseId is not a valid number
+     * @throws ResponseStatusException with {@code 502 Bad Gateway} if Harmonia's SSH key cannot be registered in Artemis
      */
     public List<ResponseCookie> login(LoginRequestDTO loginRequest, boolean secureCookies) {
         // 1) Authenticate with Artemis and obtain JWT
@@ -49,9 +55,12 @@ public class AuthService {
         // 2) Verify instructor membership for the given course
         verifyInstructorRole(loginRequest, jwtToken);
 
+        // 3) Make sure Harmonia has an SSH key in the instructor's Artemis account for cloning repositories
+        provisionSshKey(loginRequest, jwtToken);
+
         log.info("User '{}' successfully authenticated against Artemis", loginRequest.username());
 
-        // 3) Encrypt the password and build session cookies
+        // 4) Encrypt the password and build session cookies
         String encryptedPassword = cryptoService.encrypt(loginRequest.password());
 
         return List.of(
@@ -83,6 +92,15 @@ public class AuthService {
             }
         } catch (NumberFormatException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid courseId format");
+        }
+    }
+
+    private void provisionSshKey(LoginRequestDTO loginRequest, String jwtToken) {
+        try {
+            sshKeyProvisioningService.ensureKey(loginRequest.serverUrl(), loginRequest.username(), jwtToken);
+        } catch (SshKeyProvisioningException e) {
+            log.error("Could not provision the SSH key for user '{}'", loginRequest.username(), e);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Could not register Harmonia's SSH key in Artemis", e);
         }
     }
 

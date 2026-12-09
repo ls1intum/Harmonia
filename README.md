@@ -117,6 +117,27 @@ following commands to build and run the server locally:
    ./gradlew bootRun
    ```
 
+### 🔑 Git access to Artemis
+
+Harmonia clones the student repositories over SSH. Artemis stops accepting account passwords for Git on
+2026-12-15, so Harmonia uses an SSH key for each instructor instead:
+
+- **At login**, Harmonia adds an ECDSA (P-384) SSH key labelled `Harmonia` to the instructor's Artemis account. The key
+  is valid for 180 days. Harmonia replaces it at login when it expires within 14 days, when it was deleted in Artemis,
+  or when it can no longer be decrypted. Logging in again does not add a second key.
+- **Instructors** can see and revoke the key in Artemis under *Settings → SSH keys*. A revoked key is replaced at the
+  next login.
+- **Private keys** are stored in the database, encrypted with `harmonia.security.secret-key`. Production must set a
+  strong `HARMONIA_SECURITY_SECRET_KEY` (the default is `default-secret-key-change-me-in-prod`). Changing it makes the
+  stored keys unreadable, and Harmonia then creates new ones at each instructor's next login.
+- **Host keys** of the Artemis SSH server are checked against the fingerprints Artemis publishes at
+  `/api/localvc/public/ssh-fingerprints`. Harmonia refuses to connect to a server whose key does not match.
+- **Rate limit:** every SSH connection counts against Artemis' Git rate limit, so Git operations are throttled to
+  `artemis.git-requests-per-minute`.
+- **Network:** the Harmonia server needs outbound TCP access to the Artemis SSH port named in Artemis'
+  `sshCloneURLTemplate` (port `7921` on `artemis.tum.de`), not just HTTPS.
+- If the key cannot be registered, the login fails with *SSH key setup failed*.
+
 ---
 
 ## 🧪 Testing & Code Quality

@@ -113,6 +113,13 @@ const StartAnalysis = ({ onStart }: StartAnalysisProps) => {
           title: 'Access denied',
           description: 'Your user is not listed as an instructor for the specified course.',
         });
+      } else if (status === 502) {
+        toast({
+          variant: 'destructive',
+          title: 'SSH key setup failed',
+          description:
+            'Harmonia could not register its SSH key in your Artemis account. Please try again or check your SSH keys in the Artemis settings.',
+        });
       } else {
         toast({
           variant: 'destructive',

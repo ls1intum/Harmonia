@@ -21,4 +21,9 @@ public record TeamDTO(
         List<ParticipantDTO> students,
         ParticipantDTO owner
 ) {
+
+    public TeamDTO {
+        // Artemis omits empty lists, so a team without members arrives without "students"
+        students = students != null ? students : List.of();
+    }
 }
