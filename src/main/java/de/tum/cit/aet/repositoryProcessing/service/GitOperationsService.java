@@ -8,24 +8,35 @@ import de.tum.cit.aet.repositoryProcessing.dto.ParticipationDTO;
 import de.tum.cit.aet.repositoryProcessing.dto.TeamRepositoryDTO;
 import de.tum.cit.aet.repositoryProcessing.dto.TeamRepositoryDTOBuilder;
 import de.tum.cit.aet.repositoryProcessing.dto.VCSLogDTO;
+import de.tum.cit.aet.repositoryProcessing.ssh.ArtemisSshUris;
+import de.tum.cit.aet.repositoryProcessing.ssh.SshKeyProvisioningService;
+import de.tum.cit.aet.repositoryProcessing.ssh.SshTransportFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
-import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
+import org.eclipse.jgit.transport.URIish;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.KeyPair;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Service for Git repository operations.
- * Handles cloning/pulling repositories with exponential-backoff retry logic,
- * VCS log retrieval, and local path resolution.
+ * Handles cloning/pulling repositories over SSH (with the instructor's Harmonia key) with exponential-backoff
+ * retry logic, VCS log retrieval, and local path resolution.
  */
 @Slf4j
 @Service
@@ -33,17 +44,23 @@ public class GitOperationsService {
 
     private static final int MAX_RETRIES = 3;
     private static final long INITIAL_RETRY_DELAY_MS = 2000;
+    // An analysis run clones all teams within minutes, so this keeps the endpoint lookups to one per run
+    private static final Duration SSH_ENDPOINT_CACHE_TTL = Duration.ofMinutes(10);
 
     private final ArtemisClientService artemisClientService;
     private final HarmoniaProperties harmoniaProperties;
     private final GitRateLimiter gitRateLimiter;
+    private final SshKeyProvisioningService sshKeyProvisioningService;
+    private final Map<String, SshEndpoint> sshEndpoints = new ConcurrentHashMap<>();
 
     public GitOperationsService(ArtemisClientService artemisClientService,
                                  HarmoniaProperties harmoniaProperties,
-                                 GitRateLimiter gitRateLimiter) {
+                                 GitRateLimiter gitRateLimiter,
+                                 SshKeyProvisioningService sshKeyProvisioningService) {
         this.artemisClientService = artemisClientService;
         this.harmoniaProperties = harmoniaProperties;
         this.gitRateLimiter = gitRateLimiter;
+        this.sshKeyProvisioningService = sshKeyProvisioningService;
     }
 
     /**
@@ -63,14 +80,15 @@ public class GitOperationsService {
 
         try {
             if (!credentials.hasGitCredentials()) {
-                throw new IllegalStateException("No Git credentials provided. Username and password are required.");
+                throw new IllegalStateException("No Git credentials provided. Server URL and username are required.");
             }
 
-            // 1) Clone or pull the repository
+            // 1) Clone or pull the repository over SSH with the instructor's Harmonia key
+            KeyPair keyPair = sshKeyProvisioningService.loadKeyPair(credentials.serverUrl(), credentials.username());
+            SshEndpoint endpoint = sshEndpoint(credentials.serverUrl());
+            String sshUri = ArtemisSshUris.toSshUri(participation.repositoryUri(), endpoint.cloneUrlTemplate());
             String gitRepoPath = resolveGitRepoPath(exerciseId);
-            String localPath = cloneOrPullRepository(
-                    participation.repositoryUri(),
-                    credentials.username(), credentials.password(), gitRepoPath);
+            String localPath = cloneOrPullRepository(sshUri, keyPair, endpoint.fingerprints(), gitRepoPath);
 
             // 2) Fetch VCS access logs from Artemis
             List<VCSLogDTO> vcsLogs = artemisClientService.fetchVCSAccessLog(
@@ -91,35 +109,32 @@ public class GitOperationsService {
 
     // ---- Git operations ----
 
-    private String cloneOrPullRepository(String repositoryUri,
-                                          String username, String password, String gitRepoPath) {
-        UsernamePasswordCredentialsProvider credentials =
-                new UsernamePasswordCredentialsProvider(username, password);
-
+    private String cloneOrPullRepository(String sshUri, KeyPair keyPair, Set<String> fingerprints,
+                                          String gitRepoPath) {
         // 1) Derive local path from repository URI
-        String[] parts = repositoryUri.split("/");
+        String[] parts = sshUri.split("/");
         String repoName = parts[parts.length - 1].replace(".git", "");
         Path localPath = Paths.get(gitRepoPath, repoName);
         File repoDir = localPath.toFile();
 
         // 2) Clone or pull depending on whether the repo already exists
         if (repoDir.exists() && new File(repoDir, ".git").exists()) {
-            pullRepositoryWithRetry(localPath, credentials, repoName);
+            pullRepositoryWithRetry(localPath, sshUri, keyPair, fingerprints, repoName);
         } else {
-            cloneRepositoryWithRetry(repositoryUri, localPath, credentials, repoName);
+            cloneRepositoryWithRetry(sshUri, localPath, keyPair, fingerprints, repoName);
         }
 
         return localPath.toString();
     }
 
-    private void cloneRepositoryWithRetry(String repositoryUri, Path localPath,
-            UsernamePasswordCredentialsProvider credentials, String repoName) {
+    private void cloneRepositoryWithRetry(String sshUri, Path localPath, KeyPair keyPair,
+                                          Set<String> fingerprints, String repoName) {
         int attempt = 0;
         long delayMs = INITIAL_RETRY_DELAY_MS;
 
         while (true) {
             try {
-                cloneRepository(repositoryUri, localPath, credentials);
+                cloneRepository(sshUri, localPath, keyPair, fingerprints);
                 return;
             } catch (GitOperationException e) {
                 attempt++;
@@ -136,14 +151,14 @@ public class GitOperationsService {
         }
     }
 
-    private void pullRepositoryWithRetry(Path localPath,
-            UsernamePasswordCredentialsProvider credentials, String repoName) {
+    private void pullRepositoryWithRetry(Path localPath, String sshUri, KeyPair keyPair,
+                                         Set<String> fingerprints, String repoName) {
         int attempt = 0;
         long delayMs = INITIAL_RETRY_DELAY_MS;
 
         while (true) {
             try {
-                pullRepository(localPath, credentials);
+                pullRepository(localPath, sshUri, keyPair, fingerprints);
                 return;
             } catch (GitOperationException e) {
                 attempt++;
@@ -159,21 +174,21 @@ public class GitOperationsService {
         }
     }
 
-    private void cloneRepository(String repositoryUri, Path localPath,
-                                  UsernamePasswordCredentialsProvider credentials) {
+    private void cloneRepository(String sshUri, Path localPath, KeyPair keyPair, Set<String> fingerprints) {
         awaitGitRateLimit();
-        try (Git ignored = Git.cloneRepository()
-                .setURI(repositoryUri)
-                .setDirectory(localPath.toFile())
-                .setCredentialsProvider(credentials)
-                .call()) {
+        try (SshTransportFactory.SshTransportConfig ssh = SshTransportFactory.callbackFor(keyPair, fingerprints);
+             Git ignored = Git.cloneRepository()
+                     .setURI(sshUri)
+                     .setDirectory(localPath.toFile())
+                     .setTransportConfigCallback(ssh)
+                     .call()) {
             // clone complete
         } catch (GitAPIException e) {
             throw new GitOperationException("Failed to clone repository: " + e.getMessage(), e);
         }
     }
 
-    private void pullRepository(Path localPath, UsernamePasswordCredentialsProvider credentials) {
+    private void pullRepository(Path localPath, String sshUri, KeyPair keyPair, Set<String> fingerprints) {
         awaitGitRateLimit();
         try {
             Repository repository = new FileRepositoryBuilder()
@@ -182,9 +197,11 @@ public class GitOperationsService {
                     .findGitDir()
                     .build();
 
-            try (Git git = new Git(repository)) {
+            try (Git git = new Git(repository);
+                 SshTransportFactory.SshTransportConfig ssh = SshTransportFactory.callbackFor(keyPair, fingerprints)) {
+                ensureSshOrigin(git, sshUri);
                 git.pull()
-                        .setCredentialsProvider(credentials)
+                        .setTransportConfigCallback(ssh)
                         .call();
             }
         } catch (IOException e) {
@@ -192,6 +209,61 @@ public class GitOperationsService {
         } catch (GitAPIException e) {
             throw new GitOperationException("Failed to pull repository: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Points {@code origin} at the SSH URI if it is not an SSH URI yet. Repositories cloned before Harmonia
+     * switched to SSH still have an HTTPS origin, which would ask for a password.
+     *
+     * @param git    the opened repository
+     * @param sshUri the repository's SSH URI
+     * @throws GitAPIException if the remote cannot be updated
+     */
+    void ensureSshOrigin(Git git, String sshUri) throws GitAPIException {
+        String current = git.getRepository().getConfig().getString("remote", "origin", "url");
+        if (current != null && current.startsWith("ssh://")) {
+            return;
+        }
+        try {
+            git.remoteSetUrl()
+                    .setRemoteName("origin")
+                    .setRemoteUri(new URIish(sshUri))
+                    .call();
+        } catch (URISyntaxException e) {
+            throw new GitOperationException("Invalid SSH URI " + sshUri, e);
+        }
+    }
+
+    /**
+     * Returns the SSH clone URL template and host key fingerprints of the Artemis server, cached for a short time
+     * so that one analysis run does not fetch them for every team.
+     */
+    private SshEndpoint sshEndpoint(String serverUrl) {
+        String cacheKey = normalizeServerUrl(serverUrl);
+        SshEndpoint cached = sshEndpoints.get(cacheKey);
+        if (cached != null && cached.fetchedAt().plus(SSH_ENDPOINT_CACHE_TTL).isAfter(Instant.now())) {
+            return cached;
+        }
+        SshEndpoint endpoint = new SshEndpoint(
+                artemisClientService.fetchSshCloneUrlTemplate(serverUrl),
+                artemisClientService.fetchSshHostKeyFingerprints(serverUrl),
+                Instant.now());
+        sshEndpoints.put(cacheKey, endpoint);
+        return endpoint;
+    }
+
+    private static String normalizeServerUrl(String serverUrl) {
+        String url = serverUrl.trim();
+        while (url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+        if (url.endsWith("/api")) {
+            url = url.substring(0, url.length() - 4);
+        }
+        return url.toLowerCase(Locale.ROOT);
+    }
+
+    private record SshEndpoint(String cloneUrlTemplate, Set<String> fingerprints, Instant fetchedAt) {
     }
 
     // ---- Utility methods ----
