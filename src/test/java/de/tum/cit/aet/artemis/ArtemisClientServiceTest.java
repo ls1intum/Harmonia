@@ -3,6 +3,8 @@ package de.tum.cit.aet.artemis;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import de.tum.cit.aet.core.config.ArtemisConfig;
+import de.tum.cit.aet.core.exceptions.ArtemisConnectionException;
+import de.tum.cit.aet.repositoryProcessing.dto.ArtemisSshPublicKeyDTO;
 import de.tum.cit.aet.repositoryProcessing.dto.ParticipationDTO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,6 +14,9 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,6 +25,8 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -31,6 +38,7 @@ class ArtemisClientServiceTest {
     private String serverUrl;
     private final Map<String, String> responses = new ConcurrentHashMap<>();
     private final List<String> requestedUris = new CopyOnWriteArrayList<>();
+    private final List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
     private ArtemisClientService service;
 
     @BeforeEach
@@ -49,8 +57,12 @@ class ArtemisClientServiceTest {
 
     private void handle(HttpExchange exchange) throws IOException {
         String uri = exchange.getRequestURI().toString();
+        String method = exchange.getRequestMethod();
         requestedUris.add(uri);
-        String body = responses.get(uri);
+        String requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        requests.add(new RecordedRequest(method, uri, requestBody, exchange.getRequestHeaders().getFirst("Cookie")));
+        // Responses can be keyed by "METHOD uri" or by uri alone (any method)
+        String body = responses.getOrDefault(method + " " + uri, responses.get(uri));
         int status = body != null ? 200 : 404;
         byte[] bytes = (body != null ? body : "{}").getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -58,6 +70,9 @@ class ArtemisClientServiceTest {
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(bytes);
         }
+    }
+
+    private record RecordedRequest(String method, String uri, String body, String cookie) {
     }
 
     private static String pageUri(int page) {
@@ -109,5 +124,80 @@ class ArtemisClientServiceTest {
 
         assertThat(service.isUserInstructor(serverUrl, "jwt", 478L, "ge64zoh")).isTrue();
         assertThat(service.isUserInstructor(serverUrl, "jwt", 478L, "someoneelse")).isFalse();
+    }
+
+    @Test
+    void fetchSshCloneUrlTemplate_readsManagementInfo() {
+        responses.put("/management/info", "{\"sshCloneURLTemplate\":\"ssh://git@host:7921/\",\"build\":{}}");
+
+        assertThat(service.fetchSshCloneUrlTemplate(serverUrl)).isEqualTo("ssh://git@host:7921/");
+        assertThat(requests).singleElement().satisfies(request -> assertThat(request.cookie()).isNull());
+    }
+
+    @Test
+    void fetchSshCloneUrlTemplate_throwsWhenMissing() {
+        responses.put("/management/info", "{\"build\":{}}");
+
+        assertThatThrownBy(() -> service.fetchSshCloneUrlTemplate(serverUrl))
+                .isInstanceOf(ArtemisConnectionException.class)
+                .hasMessageContaining("Artemis does not offer SSH access");
+    }
+
+    @Test
+    void fetchSshHostKeyFingerprints_returnsFingerprints() {
+        responses.put("/api/localvc/public/ssh-fingerprints", """
+                {"hostKeys":[{"algorithm":"Ed25519","fingerprint":"SHA256:oDe+WH0gv74gIyAwrYlcBHm/GY+5m9DfsRnSHM/t5lM"},
+                             {"algorithm":"RSA","fingerprint":"SHA256:other"}]}
+                """);
+
+        assertThat(service.fetchSshHostKeyFingerprints(serverUrl))
+                .containsExactlyInAnyOrder("SHA256:oDe+WH0gv74gIyAwrYlcBHm/GY+5m9DfsRnSHM/t5lM", "SHA256:other");
+    }
+
+    @Test
+    void addSshPublicKey_postsLabelKeyAndExpiry() {
+        responses.put("POST /api/programming/ssh-settings/public-key", "");
+        ZonedDateTime expiry = ZonedDateTime.of(2027, 6, 7, 12, 0, 0, 0, ZoneOffset.UTC);
+
+        service.addSshPublicKey(serverUrl, "jwt-token", "Harmonia", "ecdsa-sha2-nistp384 AAAAkey", expiry);
+
+        assertThat(requests).singleElement().satisfies(request -> {
+            assertThat(request.method()).isEqualTo("POST");
+            assertThat(request.uri()).isEqualTo("/api/programming/ssh-settings/public-key");
+            assertThat(request.cookie()).isEqualTo("jwt=jwt-token");
+            assertThat(request.body())
+                    .contains("\"label\":\"Harmonia\"")
+                    .contains("\"publicKey\":\"ecdsa-sha2-nistp384 AAAAkey\"")
+                    .contains("\"expiryDate\":\"2027-06-07T12:00:00Z\"");
+        });
+    }
+
+    @Test
+    void listSshPublicKeys_parsesIdAndPublicKey() {
+        responses.put("GET /api/programming/ssh-settings/public-keys", """
+                [{"id":42,"label":"Harmonia","publicKey":"ecdsa-sha2-nistp384 AAAAkey","keyHash":"SHA256:x",
+                  "creationDate":"2026-12-09T10:00:00Z","lastUsedDate":null,"expiryDate":"2027-06-07T12:00:00Z"}]
+                """);
+
+        List<ArtemisSshPublicKeyDTO> keys = service.listSshPublicKeys(serverUrl, "jwt-token");
+
+        assertThat(keys).singleElement().satisfies(key -> {
+            assertThat(key.id()).isEqualTo(42L);
+            assertThat(key.label()).isEqualTo("Harmonia");
+            assertThat(key.publicKey()).isEqualTo("ecdsa-sha2-nistp384 AAAAkey");
+            assertThat(key.expiryDate().toInstant()).isEqualTo(Instant.parse("2027-06-07T12:00:00Z"));
+        });
+        assertThat(requests.getFirst().cookie()).isEqualTo("jwt=jwt-token");
+    }
+
+    @Test
+    void deleteSshPublicKey_ignoresNotFound() {
+        // No response registered: the stub answers 404
+        assertThatCode(() -> service.deleteSshPublicKey(serverUrl, "jwt-token", 42L)).doesNotThrowAnyException();
+
+        assertThat(requests).singleElement().satisfies(request -> {
+            assertThat(request.method()).isEqualTo("DELETE");
+            assertThat(request.uri()).isEqualTo("/api/programming/ssh-settings/public-key/42");
+        });
     }
 }
