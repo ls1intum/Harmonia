@@ -2,6 +2,7 @@ package de.tum.cit.aet.artemis;
 
 import de.tum.cit.aet.core.config.ArtemisConfig;
 import de.tum.cit.aet.core.exceptions.ArtemisConnectionException;
+import de.tum.cit.aet.repositoryProcessing.dto.ArtemisSshPublicKeyDTO;
 import de.tum.cit.aet.repositoryProcessing.dto.ParticipationDTO;
 import de.tum.cit.aet.repositoryProcessing.dto.TeamDTO;
 import de.tum.cit.aet.repositoryProcessing.dto.TutorialGroupSessionDTO;
@@ -14,14 +15,17 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +44,7 @@ public class ArtemisClientService {
     private static final Set<String> VALID_VCS_ACTIONS = Set.of("WRITE", "PUSH");
     // Maximum page size accepted by Artemis' paginated participation endpoint
     private static final int PARTICIPATION_PAGE_SIZE = 200;
+    private static final String SSH_PUBLIC_KEY_PATH = "/api/programming/ssh-settings/public-key";
 
     @SuppressWarnings("unused")
     private final ArtemisConfig artemisConfig;
@@ -257,6 +262,132 @@ public class ArtemisClientService {
         }
     }
 
+    /**
+     * Reads the SSH clone URL template (e.g. {@code ssh://git@artemis.tum.de:7921/}) from the public
+     * {@code /management/info} endpoint.
+     *
+     * @param serverUrl the Artemis server URL
+     * @return the SSH clone URL template
+     * @throws ArtemisConnectionException if the request fails or Artemis does not offer SSH access
+     */
+    public String fetchSshCloneUrlTemplate(String serverUrl) {
+        JsonNode info;
+        try {
+            info = buildPublicClient(serverUrl).get()
+                    .uri("/management/info")
+                    .retrieve()
+                    .body(JsonNode.class);
+        } catch (Exception e) {
+            throw new ArtemisConnectionException("Failed to fetch the Artemis server info", e);
+        }
+        JsonNode template = info == null ? null : info.get("sshCloneURLTemplate");
+        if (template == null || template.isNull() || template.asString().isBlank()) {
+            throw new ArtemisConnectionException("Artemis does not offer SSH access");
+        }
+        return template.asString();
+    }
+
+    /**
+     * Reads the SHA-256 fingerprints of the Artemis SSH server's host keys from the public
+     * {@code /api/localvc/public/ssh-fingerprints} endpoint.
+     *
+     * @param serverUrl the Artemis server URL
+     * @return the fingerprints in the form {@code SHA256:...}; empty if Artemis publishes none
+     * @throws ArtemisConnectionException if the request fails
+     */
+    public Set<String> fetchSshHostKeyFingerprints(String serverUrl) {
+        try {
+            JsonNode response = buildPublicClient(serverUrl).get()
+                    .uri("/api/localvc/public/ssh-fingerprints")
+                    .retrieve()
+                    .body(JsonNode.class);
+            Set<String> fingerprints = new LinkedHashSet<>();
+            JsonNode hostKeys = response == null ? null : response.get("hostKeys");
+            if (hostKeys != null && hostKeys.isArray()) {
+                for (JsonNode hostKey : hostKeys) {
+                    String fingerprint = firstNonBlank(hostKey, "fingerprint");
+                    if (fingerprint != null) {
+                        fingerprints.add(fingerprint);
+                    }
+                }
+            }
+            return fingerprints;
+        } catch (Exception e) {
+            throw new ArtemisConnectionException("Failed to fetch the Artemis SSH host key fingerprints", e);
+        }
+    }
+
+    /**
+     * Lists the SSH public keys registered in the authenticated user's Artemis account.
+     *
+     * @param serverUrl the Artemis server URL
+     * @param jwtToken  the JWT token for authentication
+     * @return the registered keys
+     * @throws ArtemisConnectionException if the request fails
+     */
+    public List<ArtemisSshPublicKeyDTO> listSshPublicKeys(String serverUrl, String jwtToken) {
+        try {
+            List<ArtemisSshPublicKeyDTO> keys = buildClient(serverUrl, jwtToken).get()
+                    .uri("/api/programming/ssh-settings/public-keys")
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<List<ArtemisSshPublicKeyDTO>>() {});
+            return keys == null ? List.of() : keys;
+        } catch (Exception e) {
+            throw new ArtemisConnectionException("Failed to list the SSH keys in Artemis", e);
+        }
+    }
+
+    /**
+     * Registers an SSH public key in the authenticated user's Artemis account.
+     * Artemis answers with an empty body, so callers must list the keys to learn the new key's ID.
+     *
+     * @param serverUrl        the Artemis server URL
+     * @param jwtToken         the JWT token for authentication
+     * @param label            the label shown in the Artemis SSH settings
+     * @param openSshPublicKey the OpenSSH public key line
+     * @param expiryDate       when Artemis should stop accepting the key
+     * @throws ArtemisConnectionException if the request fails
+     */
+    public void addSshPublicKey(String serverUrl, String jwtToken, String label, String openSshPublicKey,
+                                ZonedDateTime expiryDate) {
+        Map<String, String> body = Map.of(
+                "label", label,
+                "publicKey", openSshPublicKey,
+                "expiryDate", expiryDate.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+        try {
+            buildClient(serverUrl, jwtToken).post()
+                    .uri(SSH_PUBLIC_KEY_PATH)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception e) {
+            throw new ArtemisConnectionException("Failed to register the SSH key in Artemis", e);
+        }
+    }
+
+    /**
+     * Deletes an SSH public key from the authenticated user's Artemis account.
+     * A key that no longer exists counts as deleted.
+     *
+     * @param serverUrl the Artemis server URL
+     * @param jwtToken  the JWT token for authentication
+     * @param keyId     the key's ID in Artemis
+     * @throws ArtemisConnectionException if the request fails for any reason other than 404
+     */
+    public void deleteSshPublicKey(String serverUrl, String jwtToken, long keyId) {
+        try {
+            buildClient(serverUrl, jwtToken).delete()
+                    .uri(SSH_PUBLIC_KEY_PATH + "/{keyId}", keyId)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound e) {
+            log.debug("SSH key {} was already deleted in Artemis", keyId);
+        } catch (Exception e) {
+            throw new ArtemisConnectionException("Failed to delete the SSH key in Artemis", e);
+        }
+    }
+
     // ---- Private helpers ----
 
     private String authenticateInternal(String serverUrl, String username, String password, int retryCount) {
@@ -339,8 +470,14 @@ public class ArtemisClientService {
 
     private RestClient buildClient(String serverUrl, String jwtToken) {
         return RestClient.builder()
-                .baseUrl(serverUrl)
+                .baseUrl(normalizeServerUrl(serverUrl))
                 .defaultHeader("Cookie", "jwt=" + jwtToken)
+                .build();
+    }
+
+    private RestClient buildPublicClient(String serverUrl) {
+        return RestClient.builder()
+                .baseUrl(normalizeServerUrl(serverUrl))
                 .build();
     }
 
